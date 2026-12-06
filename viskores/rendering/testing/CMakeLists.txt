@@ -19,6 +19,7 @@ set(unit_tests
   UnitTestMapperQuads.cxx
   UnitTestMapperRayTracer.cxx
   UnitTestRayTracingTexture.cxx
+  UnitTestRayTracingChannelBuffer.cxx
   UnitTestMapperWireframer.cxx
   UnitTestMapperVolume.cxx
   UnitTestScalarRenderer.cxx

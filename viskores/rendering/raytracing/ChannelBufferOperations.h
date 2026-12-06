@@ -97,6 +97,9 @@ public:
                       viskores::cont::ArrayHandle<UInt8>& masks,
                       const viskores::Id& newSize)
   {
+    // Compaction scans one mask per current item, and newSize bounds the output offsets.
+    if (newSize < 0 || newSize > buffer.Size || masks.GetNumberOfValues() != buffer.Size)
+      throw viskores::cont::ErrorBadValue("ChannelBuffer compact: sizes do not match");
     viskores::cont::ArrayHandle<viskores::Id> offsets;
     offsets.Allocate(buffer.Size);
     viskores::cont::ArrayHandleCast<viskores::Id, viskores::cont::ArrayHandle<viskores::UInt8>>
@@ -104,7 +107,7 @@ public:
     viskores::cont::Algorithm::ScanExclusive(castedMasks, offsets);
 
     viskores::cont::ArrayHandle<Precision> compactedBuffer;
-    compactedBuffer.Allocate(newSize * buffer.NumChannels);
+    compactedBuffer.Allocate(buffer.CheckedBufferLength(newSize, buffer.NumChannels));
 
     viskores::worklet::DispatcherMapField<detail::CompactBuffer> dispatcher(
       detail::CompactBuffer(buffer.NumChannels));

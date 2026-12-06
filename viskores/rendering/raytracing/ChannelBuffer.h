@@ -10,11 +10,13 @@
 #define viskores_rendering_raytracing_ChannelBuffer_h
 
 #include <viskores/cont/ArrayHandle.h>
+#include <viskores/cont/ErrorBadValue.h>
 
 #include <viskores/rendering/raytracing/viskores_rendering_raytracing_export.h>
 
 #include <viskores/rendering/raytracing/RayTracingTypeDefs.h>
 
+#include <limits>
 #include <string>
 
 namespace viskores
@@ -48,6 +50,17 @@ protected:
   viskores::Id Size;
   std::string Name;
   friend class ChannelBufferOperations;
+
+  static VISKORES_CONT viskores::Id CheckedBufferLength(viskores::Id size,
+                                                        viskores::Int32 numChannels)
+  {
+    // Check before multiplying; a wrapped length could under-allocate the storage later indexed.
+    if (size < 0 || numChannels < 1)
+      throw viskores::cont::ErrorBadValue("ChannelBuffer: size and channel count must be valid");
+    if (size > std::numeric_limits<viskores::Id>::max() / numChannels)
+      throw viskores::cont::ErrorBadValue("ChannelBuffer: buffer length overflows Id");
+    return size * static_cast<viskores::Id>(numChannels);
+  }
 
 public:
   viskores::cont::ArrayHandle<Precision> Buffer;
@@ -89,18 +102,17 @@ public:
   /// Functions that are calleble within viskores where the device is already known
   ///
   template <typename Device>
-  VISKORES_CONT ChannelBuffer(const viskores::Int32 size, const viskores::Int32 numChannels, Device)
+  VISKORES_CONT ChannelBuffer(const viskores::Id size, const viskores::Int32 numChannels, Device)
   {
     if (size < 1)
       throw viskores::cont::ErrorBadValue("ChannelBuffer: Size must be greater that 0");
-    if (numChannels < 1)
-      throw viskores::cont::ErrorBadValue("ChannelBuffer: NumChannels must be greater that 0");
-
+    const viskores::Id bufferLength = CheckedBufferLength(size, numChannels);
+    // Keep the metadata and allocated length consistent after validation.
     this->NumChannels = numChannels;
     this->Size = size;
 
     viskores::cont::Token token;
-    this->Buffer.PrepareForOutput(this->Size * this->NumChannels, Device(), token);
+    this->Buffer.PrepareForOutput(bufferLength, Device(), token);
   }
 
 
@@ -116,9 +128,11 @@ public:
     if (this->NumChannels == numChannels)
       return;
 
+    const viskores::Id bufferLength = CheckedBufferLength(this->Size, numChannels);
+    // Validate first so an invalid channel count or overflow preserves the current buffer state.
     this->NumChannels = numChannels;
     viskores::cont::Token token;
-    this->Buffer.PrepareForOutput(this->Size * this->NumChannels, Device(), token);
+    this->Buffer.PrepareForOutput(bufferLength, Device(), token);
   }
 
   template <typename Device>
@@ -126,10 +140,11 @@ public:
   {
     if (newSize < 0)
       throw viskores::cont::ErrorBadValue("ChannelBuffer resize: Size must be greater than -1 ");
+    const viskores::Id bufferLength = CheckedBufferLength(newSize, this->NumChannels);
+    // Reject invalid or overflowing sizes before changing the visible buffer size.
     this->Size = newSize;
     viskores::cont::Token token;
-    this->Buffer.PrepareForOutput(
-      this->Size * static_cast<viskores::Id>(NumChannels), device, token);
+    this->Buffer.PrepareForOutput(bufferLength, device, token);
   }
 };
 }

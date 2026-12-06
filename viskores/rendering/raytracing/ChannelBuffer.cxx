@@ -72,15 +72,16 @@ ChannelBuffer<Precision>::ChannelBuffer()
 template <typename Precision>
 ChannelBuffer<Precision>::ChannelBuffer(const viskores::Int32 numChannels, const viskores::Id size)
 {
+  // Validate the element count before allocating channel-major storage.
   if (size < 0)
     throw viskores::cont::ErrorBadValue("ChannelBuffer: Size must be greater that -1");
-  if (numChannels < 0)
-    throw viskores::cont::ErrorBadValue("ChannelBuffer: NumChannels must be greater that -1");
+  if (numChannels < 1)
+    throw viskores::cont::ErrorBadValue("ChannelBuffer: NumChannels must be greater than 0");
 
   this->NumChannels = numChannels;
   this->Size = size;
 
-  Buffer.Allocate(this->Size * this->NumChannels);
+  Buffer.Allocate(CheckedBufferLength(this->Size, this->NumChannels));
 }
 
 template <typename Precision>
@@ -98,7 +99,7 @@ viskores::Id ChannelBuffer<Precision>::GetSize() const
 template <typename Precision>
 viskores::Id ChannelBuffer<Precision>::GetBufferLength() const
 {
-  return this->Size * static_cast<viskores::Id>(this->NumChannels);
+  return CheckedBufferLength(this->Size, this->NumChannels);
 }
 
 template <typename Precision>
@@ -141,8 +142,10 @@ void ChannelBuffer<Precision>::Resize(const viskores::Id newSize)
 {
   if (newSize < 0)
     throw viskores::cont::ErrorBadValue("ChannelBuffer resize: Size must be greater than -1");
+  const viskores::Id bufferLength = CheckedBufferLength(newSize, this->NumChannels);
+  // Calculate first so invalid or overflowing requests leave the current size unchanged.
   this->Size = newSize;
-  this->Buffer.Allocate(this->Size * static_cast<viskores::Id>(NumChannels));
+  this->Buffer.Allocate(bufferLength);
 }
 
 class ExtractChannel : public viskores::worklet::WorkletMapField
