@@ -281,6 +281,34 @@ viskores::cont::ArrayHandle<viskores::Vec3f> CreateRandomVec3f(std::size_t N)
 
 void DoSplineEvalTest()
 {
+  // Exercise the NumZ < 4 bicubic fallback, including first-row indexing and
+  // X/Y boundaries where the 4x4 stencil is clamped. The field is constant in
+  // Z because this path interpolates only in X and Y.
+  {
+    const std::vector<viskores::FloatDefault> xcoords{ 0.f, 0.25f, 0.5f, 0.75f, 1.f };
+    const std::vector<viskores::FloatDefault> ycoords{ 0.f, 0.25f, 0.5f, 0.75f, 1.f };
+    const std::vector<viskores::FloatDefault> zcoords{ 0.f, 0.5f, 1.f };
+    auto ds = viskores::cont::DataSetBuilderRectilinear::Create(xcoords, ycoords, zcoords);
+
+    std::vector<viskores::FloatDefault> values;
+    for (std::size_t k = 0; k < zcoords.size(); ++k)
+      for (auto y : ycoords)
+        for (auto x : xcoords)
+          values.push_back(x + 2.f * y);
+    ds.AddPointField("field", viskores::cont::make_ArrayHandle(values, viskores::CopyFlag::On));
+
+    std::vector<viskores::Vec3f> pointValues{ { 0.f, 0.f, 0.f },
+                                              { 1.f, 0.5f, 0.25f },
+                                              { 0.5f, 1.f, 0.75f },
+                                              { 1.f, 1.f, 1.f } };
+    auto points = viskores::cont::make_ArrayHandle(pointValues, viskores::CopyFlag::On);
+    std::vector<viskores::FloatDefault> expectedValues{ 0.f, 2.f, 2.5f, 3.f };
+    auto expected = viskores::cont::make_ArrayHandle(expectedValues, viskores::CopyFlag::On);
+
+    viskores::cont::SplineEvaluateRectilinearGrid eval(ds, "field");
+    CompareResults(eval, points, expected, 1e-5);
+  }
+
   std::vector<viskores::Id3> dims = { { 20, 20, 20 }, { 50, 50, 50 }, { 20, 40, 60 } };
 
   auto dsUniform = MakeDataSet3D(dims);

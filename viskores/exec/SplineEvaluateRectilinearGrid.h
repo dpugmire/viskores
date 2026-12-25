@@ -87,7 +87,7 @@ public:
         {
           viskores::Id i = viskores::Clamp(iu - 1 + ii, 0, this->NumX - 1);
           // flatten (i,j, 0) → data index
-          P2d[jj * 4 + ii] = this->Field.Get((j * this->NumX - 1) + i);
+          P2d[jj * 4 + ii] = this->Field.Get(j * this->NumX + i);
         }
       }
       // 3) bicubic along X → C2[4]
